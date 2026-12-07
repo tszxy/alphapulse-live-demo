@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaPulse 极速套利与异动雷达</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-area">
+        <div class="logo-mark">⚡</div>
+        <div>
+          <div class="brand-title-row">
+            <h1 id="brandName">AlphaPulse 极速套利雷达</h1>
+            <span class="live-pill"><span class="pulse-dot"></span> <span id="livePillText">LIVE 实时行情</span></span>
+          </div>
+          <p id="brandTagline" class="brand-tagline">7×24h 跨所资金费率套利 · 逼空异动实时监控终端</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div id="exchangeStatusRow" class="exchange-pills"></div>
+        <div class="header-actions">
+          <button id="langToggleBtn" class="btn btn-ghost" title="Switch Language / 切换中英文界面">
+            🌐 EN / 中文
+          </button>
+          <button id="togglePaywallBtn" class="btn btn-ghost" title="一键切换免费访客看到的Top3打码锁单效果">
+            👁️ <span id="paywallBtnLabel">访客付费墙</span>: <span id="paywallStateText">关闭</span>
+          </button>
+          <button id="refreshBtn" class="btn btn-secondary">
+            🔄 <span id="refreshBtnLabel">刷新</span> (<span id="countdownText">20</span>s)
+          </button>
+          <a id="communityCtaBtn" href="https://t.me/your_vip_channel" target="_blank" rel="noopener" class="btn btn-primary">
+            💎 加入 VIP 社群
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label" id="kpiLblContracts">全网实时监控合约</div>
+        <div class="kpi-value" id="kpiContracts">--</div>
+        <div class="kpi-sub" id="kpiAssets">覆盖 -- 个独立币种</div>
+      </div>
+      <div class="kpi-card highlight-green">
+        <div class="kpi-label" id="kpiLblTopApr">当前最高跨所净年化</div>
+        <div class="kpi-value text-green" id="kpiTopApr">--%</div>
+        <div class="kpi-sub" id="kpiTopSymbol">最优标的: --</div>
+      </div>
+      <div class="kpi-card highlight-amber">
+        <div class="kpi-label" id="kpiLblAnom">实时逼空 / 巨量异动</div>
+        <div class="kpi-value text-amber" id="kpiAnomalies">--</div>
+        <div class="kpi-sub" id="kpiSubAnom">多空挤压与高换手信号</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" id="kpiLblBench">BTC / ETH 市场情绪基准</div>
+        <div class="kpi-value kpi-dual" id="kpiBenchmarks">--</div>
+        <div class="kpi-sub" id="kpiBenchmarkFunding">主力资费年化: --</div>
+      </div>
+    </section>
+
+    <!-- Main Tabs & Calculator Bar -->
+    <section class="control-bar">
+      <nav class="tabs" id="mainTabs">
+        <button class="tab-btn active" data-tab="arb">
+          <span id="tabLblArb">⚡ 跨所费率套利榜</span> <span class="badge-count" id="arbCountBadge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="cashcarry">
+          <span id="tabLblCc">🏦 单所期现吃息</span> <span class="badge-count" id="ccCountBadge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="anomalies">
+          <span id="tabLblAnom">🚨 逼空与巨鲸异动</span> <span class="badge-count badge-hot" id="anomCountBadge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="studio">
+          <span id="tabLblStudio">💰 商业变现与贴牌后台</span>
+        </button>
+      </nav>
+
+      <div class="calc-controls" id="calculatorBar">
+        <label class="calc-field">
+          <span id="lblCapital">测算本金 (USDT)</span>
+          <input type="number" id="capitalInput" value="10000" min="100" step="1000" />
+        </label>
+        <label class="calc-field">
+          <span id="lblLeverage">合约杠杆</span>
+          <select id="leverageSelect">
+            <option value="1" selected>1x (Delta-Neutral)</option>
+            <option value="2">2x (Capital Efficient)</option>
+            <option value="3">3x (Aggressive)</option>
+          </select>
+        </label>
+        <label class="calc-field">
+          <span id="lblMinVol">最低24h流动性</span>
+          <select id="minVolSelect">
+            <option value="500000">$500K+</option>
+            <option value="2000000" selected>$2M+ (Recommended)</option>
+            <option value="10000000">$10M+ (Deep Liquidity)</option>
+            <option value="50000000">$50M+ (Blue-Chip)</option>
+          </select>
+        </label>
+        <label class="calc-field search-field">
+          <span id="lblSearch">搜索币种</span>
+          <input type="text" id="searchInput" placeholder="BTC, SOL, PEPE..." />
+        </label>
+      </div>
+    </section>
+
+    <!-- TAB 1: Cross-Exchange Funding Arbitrage -->
+    <main id="tab-arb" class="tab-panel active">
+      <div class="panel-banner">
+        <div id="arbBannerDesc">
+          <strong>💡 跨所无方向套利原理：</strong>
+          在同一时刻，于<strong>低/负费率交易所做多 (Long)</strong> + 于<strong>高费率交易所等额做空 (Short)</strong>。币价涨跌盈亏对冲，纯赚双所资金费率利差。
+        </div>
+        <button id="copyDailyReportBtn" class="btn btn-accent">📣 一键复制今日 Top3 吸粉战报</button>
+      </div>
+
+      <div id="vipPaywallBanner" class="vip-paywall-banner hidden">
+        <div class="vip-banner-left">
+          <span class="vip-lock-icon">🔒</span>
+          <div>
+            <strong id="vipBannerTitle">当前处于「免费访客预览模式」：排名前 <span id="blurCountLabel">3</span> 的超高息套利标的已自动打码锁定</strong>
+            <p id="vipBannerSub">$29 / 月 · 解锁 0 延迟全量信号与 TG 实时推送</p>
+          </div>
+        </div>
+        <a id="vipUnlockBtn" href="#" target="_blank" rel="noopener" class="btn btn-primary">立即开通 VIP 解锁</a>
+      </div>
+
+      <!-- Active Position Exit Watchlist -->
+      <div id="watchlistPanel" class="watchlist-panel hidden">
+        <div class="watchlist-header">
+          <strong id="watchlistTitle">🔔 实盘持仓平仓与风控盯盘中（费率反转 / 低于 15% / 价格偏移超 25% 自动标红并推送 TG）</strong>
+        </div>
+        <div id="watchlistGrid" class="watchlist-grid"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead id="arbTableHead"></thead>
+          <tbody id="arbTableBody">
+            <tr><td colspan="10" class="empty-cell">正在连接四大交易所实时扫描套利机会...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <!-- TAB 2: Spot-Perp Cash & Carry -->
+    <main id="tab-cashcarry" class="tab-panel">
+      <div class="panel-banner">
+        <div id="ccBannerDesc">
+          <strong>🏦 单所期现套利：</strong>
+          在同一个交易所内<strong>买入 1 份现货 + 开 1 倍等额永续合约空单</strong>。无论涨跌总净值恒定，稳拿多头支付的正资金费率！
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead id="ccTableHead"></thead>
+          <tbody id="ccTableBody">
+            <tr><td colspan="9" class="empty-cell">正在加载期现套利数据...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <!-- TAB 3: Momentum & Squeeze Anomalies -->
+    <main id="tab-anomalies" class="tab-panel">
+      <div class="panel-banner">
+        <div id="anomBannerDesc">
+          <strong>🚨 多空挤压与巨鲸换手监控：</strong>
+          实时捕捉「负费率逆势暴涨逼空」、「多头极度拥挤过热」及「成交额远超持仓量数倍的异常换手」。
+        </div>
+      </div>
+      <div id="anomalyGrid" class="anomaly-grid">
+        <div class="empty-cell">正在扫描全市场异动信号...</div>
+      </div>
+    </main>
+
+    <!-- TAB 4: Commercial Monetization & White-Label Studio -->
+    <main id="tab-studio" class="tab-panel">
+      <div class="studio-header">
+        <div>
+          <h2>💰 商业变现与 KOL 贴牌控制台 (White-Label Studio)</h2>
+          <p>无需改代码：支持中英文品牌双语配置、四大所返佣码植入、以及 Telegram 中/英文 24h 自动播报。</p>
+        </div>
+        <button id="saveConfigBtn" class="btn btn-primary btn-lg">💾 保存全部商业配置</button>
+      </div>
+
+      <div class="studio-grid">
+        <!-- Card 1: White-Label Branding -->
+        <div class="studio-card">
+          <h3>🏷️ 模块一：中/英文贴牌品牌与 VIP 付费墙</h3>
+          <p class="card-desc">接海外 Fiverr 单或国内群主定制单时，直接在这里修改品牌名称与引流链接即可交付。</p>
+          <div class="form-row-two">
+            <div class="form-group">
+              <label>中文品牌名称</label>
+              <input type="text" id="cfgBrandName" placeholder="AlphaPulse 极速套利雷达" />
+            </div>
+            <div class="form-group">
+              <label>英文品牌名称 (English Brand)</label>
+              <input type="text" id="cfgBrandNameEn" placeholder="AlphaPulse Arbitrage Radar" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>中文副标题</label>
+            <input type="text" id="cfgTagline" />
+          </div>
+          <div class="form-group">
+            <label>英文副标题 (English Tagline)</label>
+            <input type="text" id="cfgTaglineEn" />
+          </div>
+          <div class="form-row-two">
+            <div class="form-group">
+              <label>中文社群按钮文案</label>
+              <input type="text" id="cfgCommunityName" />
+            </div>
+            <div class="form-group">
+              <label>英文社群按钮文案</label>
+              <input type="text" id="cfgCommunityNameEn" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>VIP 社群 / 购买跳转链接 (TG / Gumroad / Whop)</label>
+            <input type="text" id="cfgCommunityUrl" placeholder="https://t.me/..." />
+          </div>
+          <div class="form-group">
+            <label>VIP 付费墙引导文案（中文 / 英文自动适配）</label>
+            <input type="text" id="cfgVipPriceText" />
+          </div>
+          <div class="form-row-inline">
+            <label class="checkbox-label">
+              <input type="checkbox" id="cfgFreePreviewMode" />
+              <span>默认开启「访客打码锁前 3 名」付费墙模式</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Card 2: Exchange Affiliate Links -->
+        <div class="studio-card">
+          <h3>💸 模块二：四大交易所返佣邀请码（躺赚 20%~50% 手续费）</h3>
+          <p class="card-desc">填好邀请码后，看板里所有的开单按钮和 Telegram 机器人战报都会自动挂上你的返佣链接。</p>
+          <div class="form-group">
+            <label>Binance (币安) 邀请码 `ref`</label>
+            <input type="text" id="cfgAffBinance" placeholder="例如：CPA_00XXXXXX" />
+          </div>
+          <div class="form-group">
+            <label>Bybit 代理邀请码 `affiliate_id`</label>
+            <input type="text" id="cfgAffBybit" placeholder="例如：68888" />
+          </div>
+          <div class="form-group">
+            <label>Bitget 邀请码 `referralCode`</label>
+            <input type="text" id="cfgAffBitget" placeholder="例如：abcd1234" />
+          </div>
+          <div class="form-group">
+            <label>Hyperliquid 链上邀请码 `join code`</label>
+            <input type="text" id="cfgAffHyperliquid" placeholder="例如：ALPHAPULSE" />
+          </div>
+          <div class="form-group">
+            <label>后台扫描最低 24h 成交额门槛 (USD)</label>
+            <input type="number" id="cfgMinVol" step="500000" min="100000" />
+          </div>
+          <div class="form-row-two">
+            <div class="form-group">
+              <label>平仓提醒净年化下限 (%)</label>
+              <input type="number" id="cfgExitApr" value="15" min="0" step="5" />
+            </div>
+            <div class="form-group">
+              <label>保证金调平预警涨跌幅 (%)</label>
+              <input type="number" id="cfgRebalancePct" value="25" min="10" step="5" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Telegram Bot Auto-Broadcast -->
+        <div class="studio-card">
+          <h3>✈️ 模块三：Telegram 24h 全自动信号机器人</h3>
+          <p class="card-desc">已申请好机器人后，填入下方 Token 与频道 ID，还可选中文或纯英文播报（做海外英文频道直接选英文）！</p>
+          <div class="form-row-inline">
+            <label class="checkbox-label">
+              <input type="checkbox" id="cfgTgEnabled" />
+              <span>启用后台 24h 自动推送至 Telegram</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Telegram 自动播报语言</label>
+            <select id="cfgTgLang" style="width:100%;padding:8px 10px;background:#0b111e;color:#f1f5f9;border:1px solid #26334d;border-radius:8px;">
+              <option value="zh">🇨🇳 中文精美战报（适合华人交易群）</option>
+              <option value="en">🌍 English Institutional Alert（适合海外赚美金频道）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Telegram Bot Token</label>
+            <input type="password" id="cfgTgToken" placeholder="123456789:AAHxxxxxxxxxxxxxxxxxxxx" />
+          </div>
+          <div class="form-group">
+            <label>目标频道或个人 Chat ID（别填机器人的名字！点右侧按钮可自动识别）</label>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="cfgTgChatId" placeholder="例如 @my_channel 或 -100123456789" style="flex:1;" />
+              <button type="button" id="detectTgChatBtn" class="btn btn-secondary" style="white-space:nowrap;">🔍 自动识别 ID</button>
+            </div>
+            <div id="detectedChatsBox" style="margin-top:6px;font-size:12px;color:#93c5fd;"></div>
+          </div>
+          <div class="form-row-two">
+            <div class="form-group">
+              <label>自动推送最低净年化 (%)</label>
+              <input type="number" id="cfgTgMinApr" value="65" min="15" step="5" />
+            </div>
+            <div class="form-group">
+              <label>同币种防刷屏冷却 (分钟)</label>
+              <input type="number" id="cfgTgCooldown" value="30" min="5" step="5" />
+            </div>
+          </div>
+          <div class="form-row-inline">
+            <label class="checkbox-label">
+              <input type="checkbox" id="cfgTgSqueeze" checked />
+              <span>同时自动推送「🔥 极端逼空预警」信号</span>
+            </label>
+          </div>
+          <div class="tg-test-bar">
+            <button id="testTgBtn" class="btn btn-accent">🚀 立即发送一条真实套利信号测试 TG</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bilingual Legal & Risk Disclaimer Footer -->
+    <footer class="nfa-footer">
+      <div id="nfaFooterText">
+        ⚠️ <strong>合规与风险免责声明 (Disclaimer · NFA)：</strong>
+        本系统仅提供公开市场实时数据聚合与统计计算辅助工具，不托管任何用户资金、不提供代客交易，所有内容均<strong>不构成任何投资建议 (Not Financial Advice)</strong> 且不承诺任何收益。加密衍生品波动剧烈，实盘对冲请务必控制低杠杆（建议 1x）、留意开平仓手续费/滑点磨损及费率反转风控，交易盈亏风险自担。
+      </div>
+    </footer>
+  </div>
+
+  <!-- Execution Walkthrough Modal -->
+  <div id="guideModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">套利实操拆解</h3>
+        <button id="closeModalBtn" class="icon-close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
